@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>座位顯示器</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@stlite/mountable@0.80.5/build/stlite.css" />
+</head>
+<body>
+  <div id="root"></div>
+  <script type="module">
+    import { mount } from "https://cdn.jsdelivr.net/npm/@stlite/mountable@0.80.5/build/stlite.js";
+    mount(
+      {
+        streamlit: { client: { toolbarMode: "minimal" } },
+        entrypoint: "app.py",
+        files: {
+          "app.py": String.raw`
+import time
+import streamlit as st
+import streamlit.components.v1 as components
+from pyodide.http import open_url
+import csv, io
+
+# ====== 設定區 ======
+SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vT4jFrszrbWzCDll_Os7eRulgaY9UN5tsucmTrrT4Jkzt0o4ZlJXOaN2McVpdoosOSElxjZZyWJqwno/pub?gid=0&single=true&output=csv"
+REFRESH_SEC = 30
+OCCUPIED_WORDS = {"1", "有人", "紅", "紅色", "red", "x", "occupied", "true"}
+
+TABLES = {
+    1: (80.2, 71.0, 19.2, 13.6),
+    2: (80.2, 46.7, 19.2, 12.7),
+    3: (59.6, 72.0, 12.1, 12.6),
+    4: (59.4, 46.2, 12.1, 12.7),
+    5: (25.7, 80.7, 12.1, 19.3),
+    6: (6.1, 80.7, 12.1, 19.3),
+    7: (0.0, 65.2, 18.2, 12.1),
+    8: (22.2, 65.2, 19.2, 12.7),
+    9: (29.2, 37.5, 12.1, 19.2),
+    10: (0.4, 37.5, 12.1, 19.2),
+    11: (0.0, 15.2, 12.1, 19.2),
+    12: (0.4, 0.0, 19.2, 12.1),
+    13: (25.7, 0.0, 19.2, 12.1),
+}
+WALLS = [
+    (47.4, 0.0, 52.6, 18.3),
+    (78.4, 18.3, 21.6, 17.8),
+    (0.0, 56.6, 41.4, 8.5),
+    (44.9, 94.6, 14.4, 5.4),
+]
+
+def load_status():
+    try:
+        url = SHEET_CSV_URL + ("&" if "?" in SHEET_CSV_URL else "?") + "_=" + str(int(time.time()))
+        rows = list(csv.reader(io.StringIO(open_url(url).read())))
+        for i, row in enumerate(rows):
+            nums = [c.strip() for c in row]
+            if "1" in nums and "13" in nums and i + 1 < len(rows):
+                status_row = rows[i + 1]
+                result = {}
+                for col, cell in enumerate(nums):
+                    if cell.isdigit() and col < len(status_row):
+                        v = status_row[col].strip().lower()
+                        result[int(cell)] = (v in OCCUPIED_WORDS) or ("有人" in v)
+                return result, None
+        return {}, "找不到桌號列(1~13)"
+    except Exception as e:
+        return {}, "讀取失敗：" + str(e)
+
+def build_html(status, err):
+    free = sum(1 for t in TABLES if status.get(t) is False)
+    busy = sum(1 for t in TABLES if status.get(t) is True)
+    html = """
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
+<style>
+ body{margin:0;background:#1b1b2f;font-family:'DotGothic16',monospace;color:#fff}
+ .wrap{max-width:640px;margin:0 auto;padding:8px}
+ h1{font-size:22px;text-align:center;margin:6px 0;letter-spacing:4px;text-shadow:3px 3px 0 #000}
+ .bar{display:flex;gap:8px;justify-content:center;margin-bottom:8px;font-size:16px}
+ .chip{padding:4px 10px;border:3px solid #000;box-shadow:3px 3px 0 #000}
+ .g{background:#3ddc4a;color:#000}.r{background:#ff3b3b;color:#000}
+ .map{position:relative;width:100%;aspect-ratio:1/1;background:#f4efe0;border:4px solid #000;
+      box-shadow:6px 6px 0 #000;container-type:size;image-rendering:pixelated}
+ .t,.w{position:absolute;box-sizing:border-box}
+ .w{background:#111}
+ .t{border:4px solid #000;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    box-shadow:inset -5px -5px 0 rgba(0,0,0,.3),inset 5px 5px 0 rgba(255,255,255,.45);color:#000}
+ .t b{font-size:7cqw;line-height:1}
+ .t small{font-size:3cqw;margin-top:1cqw}
+ .free{background:#3ddc4a}.busy{background:#ff3b3b}.unk{background:#9aa}
+ .err{color:#ffd24a;font-size:13px;text-align:center;margin-top:8px}
+</style>
+<div class="wrap">
+ <h1>■ 座位顯示器 ■</h1>
+ <div class="bar"><span class="chip g">空位 __FREE__</span><span class="chip r">使用中 __BUSY__</span></div>
+ <div class="map">"""
+    for x, y, w, h in WALLS:
+        html += '<div class="w" style="left:%s%%;top:%s%%;width:%s%%;height:%s%%"></div>' % (x, y, w, h)
+    for n, (x, y, w, h) in TABLES.items():
+        s = status.get(n)
+        cls, label = ("unk", "?") if s is None else (("busy", "使用中") if s else ("free", "空位"))
+        html += '<div class="t %s" style="left:%s%%;top:%s%%;width:%s%%;height:%s%%"><b>%d</b><small>%s</small></div>' % (cls, x, y, w, h, n, label)
+    html += '</div>'
+    if err:
+        html += '<div class="err">⚠ ' + err + '</div>'
+    html += '<div class="err" style="color:#aaa">更新時間 ' + time.strftime("%H:%M:%S") + '</div></div>'
+    return html.replace("__FREE__", str(free)).replace("__BUSY__", str(busy))
+
+st.set_page_config(page_title="座位顯示器", layout="centered")
+st.markdown("<style>header,footer{visibility:hidden}.block-container{padding:0.5rem}</style>", unsafe_allow_html=True)
+
+@st.fragment(run_every=REFRESH_SEC)
+def board():
+    status, err = load_status()
+    components.html(build_html(status, err), height=760)
+
+board()
+`,
+        },
+      },
+      document.getElementById("root")
+    );
+  </script>
+</body>
+</html>
