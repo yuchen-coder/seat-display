@@ -25,6 +25,7 @@ import csv, io
 # ====== 設定區 ======
 SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vT4jFrszrbWzCDll_Os7eRulgaY9UN5tsucmTrrT4Jkzt0o4ZlJXOaN2McVpdoosOSElxjZZyWJqwno/pub?gid=0&single=true&output=csv"
 REFRESH_SEC = 30
+SHOW_LABEL = False   # True 會在桌號下方顯示「空位/使用中」小字
 OCCUPIED_WORDS = {"1", "有人", "紅", "紅色", "red", "x", "occupied", "true"}
 
 TABLES = {
@@ -84,9 +85,11 @@ def build_html(status, err):
  .t,.w{position:absolute;box-sizing:border-box}
  .w{background:#111}
  .t{border:4px solid #000;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    container-type:size;overflow:hidden;
     box-shadow:inset -5px -5px 0 rgba(0,0,0,.3),inset 5px 5px 0 rgba(255,255,255,.45);color:#000}
- .t b{font-size:7cqw;line-height:1}
- .t small{font-size:3cqw;margin-top:1cqw}
+ .t b{font-size:70cqmin;line-height:1;font-weight:normal;
+    text-shadow:1px 0 currentColor,-1px 0 currentColor,0 1px currentColor,0 -1px currentColor}
+ .t small{font-size:20cqmin;margin-top:2cqmin}
  .free{background:#3ddc4a}.busy{background:#ff3b3b}.unk{background:#9aa}
  .err{color:#ffd24a;font-size:13px;text-align:center;margin-top:8px}
 </style>
@@ -95,7 +98,8 @@ def build_html(status, err):
  <div class="bar"><span class="chip g">空位 __FREE__</span><span class="chip r">使用中 __BUSY__</span></div>
  <div class="map">"""
     for x, y, w, h in WALLS:
-        html += '<div class="w" style="left:%s%%;top:%s%%;width:%s%%;height:%s%%"></div>' % (x, y, w, h)
+        label_html = ("<small>%s</small>" % label) if SHOW_LABEL else ""
+        html += '<div class="t %s" style="left:%s%%;top:%s%%;width:%s%%;height:%s%%"><b>%d</b>%s</div>' % (cls, x, y, w, h, n, label_html)
     for n, (x, y, w, h) in TABLES.items():
         s = status.get(n)
         cls, label = ("unk", "?") if s is None else (("busy", "使用中") if s else ("free", "空位"))
