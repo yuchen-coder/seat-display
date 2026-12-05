@@ -98,7 +98,7 @@ def build_html(status, err):
  <div class="bar"><span class="chip g">空位 __FREE__</span><span class="chip r">使用中 __BUSY__</span></div>
  <div class="map">"""
     for x, y, w, h in WALLS:
-                html += '<div class="w" style="left:%s%%;top:%s%%;width:%s%%;height:%s%%"></div>' % (x, y, w, h)
+        html += '<div class="w" style="left:%s%%;top:%s%%;width:%s%%;height:%s%%"></div>' % (x, y, w, h)
     for n, (x, y, w, h) in TABLES.items():
         s = status.get(n)
         cls, label = ("unk", "?") if s is None else (("busy", "使用中") if s else ("free", "空位"))
