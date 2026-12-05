@@ -100,7 +100,7 @@ def build_html(status, err):
     for x, y, w, h in WALLS:
         label_html = ("<small>%s</small>" % label) if SHOW_LABEL else ""
         html += '<div class="t %s" style="left:%s%%;top:%s%%;width:%s%%;height:%s%%"><b>%d</b>%s</div>' % (cls, x, y, w, h, n, label_html)
-        for n, (x, y, w, h) in TABLES.items():
+    for n, (x, y, w, h) in TABLES.items():
         s = status.get(n)
         cls, label = ("unk", "?") if s is None else (("busy", "使用中") if s else ("free", "空位"))
         label_html = ("<small>%s</small>" % label) if SHOW_LABEL else ""
